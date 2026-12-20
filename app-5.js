@@ -583,17 +583,17 @@ function updateSaveSurahButton() {
     pct = jobPercent(J);
     cls = 'is-busy';
     text = mine
-      ? ('در حال ذخیره… ' + faNum(J.done) + ' از ' + faNum(J.total) + ' (برای توقف لمس کنید)')
-      : ('در حال ذخیره‌سازی… ' + faNum(pct) + '٪ (لمس کنید)');
+      ? ('توقف ذخیره (' + faNum(J.done) + ' از ' + faNum(J.total) + ')')
+      : ('در حال ذخیره… ' + faNum(pct) + '٪');
   } else if (offlineComplete(n)) {
     cls = 'is-saved';
     pct = 100;
-    text = 'صوت این سوره برای آفلاین ذخیره شده است';
+    text = 'ذخیره‌شده برای آفلاین';
   } else {
     const c = offlineCount(n);
     const est = estimateBytes([n]);
-    if (c.own > 0) text = 'ادامهٔ ذخیرهٔ صوت برای آفلاین (' + faNum(c.have) + ' از ' + faNum(c.total) + ')';
-    else text = 'ذخیرهٔ صوت این سوره برای آفلاین' + (est ? ' (' + formatBytes(est) + ')' : '');
+    if (c.own > 0) text = 'ادامهٔ ذخیره (' + faNum(c.have) + ' از ' + faNum(c.total) + ')';
+    else text = 'ذخیرهٔ صوت' + (est ? ' (' + formatBytes(est) + ')' : '');
     pct = c.total ? Math.round(c.have / c.total * 100) : 0;
   }
   btn.className = 'btn btn-soft save-surah ' + cls;

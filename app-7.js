@@ -568,32 +568,71 @@ function statsDayLabel(iso) {
   } catch (e) { return m[2] + '/' + m[3]; }
 }
 
-function renderStats(rep) {
+function statsNum(v) { const n = Number(v); return n > 0 ? n : 0; }
+
+/* پاسخ سرور ممکن است آرایه، رشته یا تو در تو باشد؛ همه به یک شکل درمی‌آیند */
+function normalizeReport(raw) {
+  let r = raw;
+  if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+  if (Array.isArray(r)) r = r[0] || {};
+  if (r && typeof r === 'object' && r.report && typeof r.report === 'object') r = r.report;
+  return (r && typeof r === 'object') ? r : {};
+}
+
+function statsIsEmpty(rep) {
+  const t = rep.totals || {};
+  return !statsNum(rep.users_today) && !statsNum(rep.users_7) && !statsNum(rep.users_30) &&
+    !Object.keys(t).some(function (k) { return statsNum(t[k]) > 0; });
+}
+
+function usageErrorText(m) {
+  m = String(m || '');
+  if (/usage_not_ready/.test(m)) return 'تابع آمار (usage_push) در Supabase ساخته نشده است؛ فایل usage.sql را در SQL Editor اجرا کنید.';
+  if (/Unknown action/i.test(m)) return 'نسخهٔ منتشرشدهٔ گوگل اسکریپت قدیمی است (Deploy ▸ New version).';
+  if (/42501|permission denied|row-level security|HTTP 40[13]/i.test(m)) return 'Supabase دسترسی تابع آمار را نمی‌دهد (' + m.slice(0, 100) + ').';
+  if (/offline/.test(m)) return 'گوشی آفلاین است.';
+  return m.slice(0, 140) || 'خطای ناشناخته';
+}
+
+function statsDiagHtml(rep, sent) {
+  let h = '';
+  if (!sent) h = 'ارسال از همین گوشی انجام نشد (ارسال دیگری در جریان بود).';
+  else if (sent.ok) h = 'ارسال از همین گوشی به سرور: موفق ✓';
+  else h = 'ارسال از همین گوشی به سرور ناموفق بود: ' + esc(usageErrorText(sent.msg));
+  if (rep && statsIsEmpty(rep) && sent && sent.ok) {
+    h += '<br>با اینکه ارسال موفق بود، گزارش هنوز صفر است؛ یعنی تابع‌های usage_push و usage_report در Supabase با هم هماهنگ نیستند. فایل usage.sql را دوباره اجرا کنید و بعد «تازه‌سازی» بزنید.';
+  }
+  return '<p class="off-note stats-diag">' + h + '</p>';
+}
+
+function renderStats(rep, sent) {
   const box = $('statsBox');
   const t = rep.totals || {};
-  const served = (t.play_direct || 0) + (t.play_pack || 0) + (t.play_relay || 0) + (t.play_cache || 0);
+  const g = function (k) { return statsNum(t[k]); };
+  const served = g('play_direct') + g('play_pack') + g('play_relay') + g('play_cache');
   const pct = function (n) { return served ? faNum(Math.round(n * 100 / served)) + '٪' : '—'; };
   let html = '<div class="stats-cards">' +
-    '<div class="stats-card"><b>' + faNum(rep.users_today || 0) + '</b><span>کاربر امروز</span></div>' +
-    '<div class="stats-card"><b>' + faNum(rep.users_7 || 0) + '</b><span>۷ روز اخیر</span></div>' +
-    '<div class="stats-card"><b>' + faNum(rep.users_30 || 0) + '</b><span>۳۰ روز اخیر</span></div></div>';
+    '<div class="stats-card"><b>' + faNum(statsNum(rep.users_today)) + '</b><span>کاربر امروز</span></div>' +
+    '<div class="stats-card"><b>' + faNum(statsNum(rep.users_7)) + '</b><span>۷ روز اخیر</span></div>' +
+    '<div class="stats-card"><b>' + faNum(statsNum(rep.users_30)) + '</b><span>۳۰ روز اخیر</span></div></div>';
   html += '<h3 class="off-h">آیه‌های صوتی از هر مسیر (۳۰ روز اخیر)</h3>';
   STATS_ROUTES.forEach(function (r) {
-    const n = t[r[0]] || 0;
+    const n = g(r[0]);
     html += '<div class="stats-route"><span>' + r[1] + '</span><span>' + faNum(n) + (r[0] === 'play_fail' ? '' : ' (' + pct(n) + ')') + '</span></div>';
   });
-  html += '<div class="stats-route"><span>فایل‌های ذخیره برای آفلاین</span><span>' + faNum(t.save_file || 0) + '</span></div>';
-  html += '<div class="stats-route"><span>دانلود متن / صوت</span><span>' + faNum(t.dl_text || 0) + ' / ' + faNum(t.dl_audio || 0) + '</span></div>';
-  html += '<div class="stats-route"><span>دفعات باز کردن برنامه</span><span>' + faNum(t.open || 0) + '</span></div>';
-  const days = (rep.days || []).slice(0, 14);
+  html += '<div class="stats-route"><span>فایل‌های ذخیره برای آفلاین</span><span>' + faNum(g('save_file')) + '</span></div>';
+  html += '<div class="stats-route"><span>دانلود متن / صوت</span><span>' + faNum(g('dl_text')) + ' / ' + faNum(g('dl_audio')) + '</span></div>';
+  html += '<div class="stats-route"><span>دفعات باز کردن برنامه</span><span>' + faNum(g('open')) + '</span></div>';
+  const days = (Array.isArray(rep.days) ? rep.days : []).slice(0, 14);
   if (days.length) {
     html += '<h3 class="off-h">روزهای اخیر</h3><table class="stats-table"><thead><tr><th>روز</th><th>کاربر</th><th>سوپابیس</th><th>تلگرام</th><th>گوگل</th><th>آفلاین</th></tr></thead><tbody>';
     days.forEach(function (d) {
       const c = d.c || {};
-      html += '<tr><td>' + esc(statsDayLabel(d.day)) + '</td><td>' + faNum(d.users) + '</td><td>' + faNum(c.play_direct || 0) + '</td><td>' + faNum(c.play_pack || 0) + '</td><td>' + faNum(c.play_relay || 0) + '</td><td>' + faNum(c.play_cache || 0) + '</td></tr>';
+      html += '<tr><td>' + esc(statsDayLabel(d.day)) + '</td><td>' + faNum(statsNum(d.users)) + '</td><td>' + faNum(statsNum(c.play_direct)) + '</td><td>' + faNum(statsNum(c.play_pack)) + '</td><td>' + faNum(statsNum(c.play_relay)) + '</td><td>' + faNum(statsNum(c.play_cache)) + '</td></tr>';
     });
     html += '</tbody></table>';
   }
+  html += statsDiagHtml(rep, sent);
   box.innerHTML = html;
 }
 
@@ -602,11 +641,14 @@ async function statsLoad() {
   const note = $('statsNote');
   note.textContent = 'در حال گرفتن آمار…';
   $('statsBox').innerHTML = '';
+  let sent = null;
+  try { sent = await usageFlushNow(); } catch (e) { sent = null; }   // اول شمارنده‌های همین گوشی را بفرست
   try {
     const json = await apiGet('usage_report', { owner: acct.state.owner, days: 30 }, { timeout: 30000, retries: 1 });
-    renderStats(json.report || {});
-    note.textContent = 'هر عدد «تعداد آیه‌های دریافت‌شده» است، نه تعداد افراد. آمار ناشناس است و هر ۲۰ دقیقه به‌روز می‌شود. کاربران روزانه با شناسهٔ تصادفی هر نصب شمرده می‌شوند، پس کسی که برنامه را پاک و دوباره نصب کند دوباره شمرده می‌شود.';
+    renderStats(normalizeReport(json.report), sent);
+    note.textContent = 'هر عدد «تعداد آیه‌های دریافت‌شده» است، نه تعداد افراد. آمار ناشناس است؛ برنامه‌ها شمارنده‌هایشان را هر ۲۰ دقیقه می‌فرستند (همین گوشی هنگام تازه‌سازی همان لحظه می‌فرستد). کاربران روزانه با شناسهٔ تصادفی هر نصب شمرده می‌شوند، پس کسی که برنامه را پاک و دوباره نصب کند دوباره شمرده می‌شود.';
   } catch (err) {
     note.textContent = 'آمار گرفته نشد: ' + statsErrorText(err);
+    $('statsBox').innerHTML = statsDiagHtml(null, sent);
   }
 }

@@ -394,7 +394,7 @@ function ayahCount(n) {
 const USAGE_FIRST_MS = 60000;          // اولین ارسال: یک دقیقه بعد از باز شدن
 const USAGE_EVERY_MS = 20 * 60000;     // بعد از آن: هر ۲۰ دقیقه (اگر چیزی جمع شده باشد)
 const USAGE_HIDE_MIN_MS = 5 * 60000;   // موقع بسته‌شدن صفحه: اگر ۵ دقیقه از ارسال قبلی گذشته بود
-const usage = { pending: {}, last: 0, busy: false, timer: 0, loaded: false };
+const usage = { pending: {}, last: 0, busy: false, timer: 0, loaded: false, result: null };
 
 function usageUid() {
   let id = '';
@@ -445,44 +445,76 @@ function usageTick() {
   usageFlush(false);
 }
 
-/* هر بار حداکثر ۲۰ شمارنده؛ آنچه با موفقیت رفت از صف کم می‌شود */
-async function usageFlush(onHide) {
+/* نتیجهٔ آخرین ارسال (فقط برای پنجرهٔ آمار) */
+function usageSetResult(ok, msg) {
+  usage.result = { at: Date.now(), ok: !!ok, msg: String(msg || '') };
+  return usage.result;
+}
+
+/* هر بار حداکثر ۲۰ شمارنده؛ آنچه با موفقیت رفت از صف کم می‌شود.
+   force=true (از پنجرهٔ آمار): حتی اگر چیزی در صف نیست، یک «ping» می‌فرستد تا مسیر تا سرور آزمایش شود.
+   نتیجه را برمی‌گرداند: { ok, msg } یا null اگر ارسالی انجام نشد. */
+async function usageFlush(onHide, force) {
   let mine = false;
   try {
     usageLoad();
-    if (!API_READY || usage.busy) return;
+    if (!API_READY || usage.busy) return null;
     const keys = Object.keys(usage.pending);
-    if (!keys.length) return;
-    if (onHide && usage.last && Date.now() - usage.last < USAGE_HIDE_MIN_MS) return;
-    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) { usage.timer = setTimeout(usageTick, USAGE_EVERY_MS); return; }
+    if (!keys.length && !force) return null;
+    if (onHide && usage.last && Date.now() - usage.last < USAGE_HIDE_MIN_MS) return null;
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      if (!usage.timer) usage.timer = setTimeout(usageTick, USAGE_EVERY_MS);
+      return usageSetResult(false, 'offline');
+    }
     const snap = {};
     keys.slice(0, 20).forEach(function (k) { snap[k] = Math.min(usage.pending[k], 500); });
+    const ping = !Object.keys(snap).length;
+    if (ping) snap.open = 0;                  // فقط یعنی «این نصب امروز فعال بود»
     usage.busy = true;
     mine = true;
     usage.last = Date.now();
     const c = Object.keys(snap).map(function (k) { return k + '.' + snap[k]; }).join(',');
+    const url = apiUrl('usage_hit', { uid: usageUid(), c: c });
     let okSent = false;
+    let msg = '';
     try {
-      const res = await fetch(apiUrl('usage_hit', { uid: usageUid(), c: c }), { keepalive: true });
-      const json = await res.json();
+      let res;
+      // keepalive فقط موقع بسته‌شدن صفحه لازم است؛ اگر مرورگر نپذیرفت، درخواست معمولی
+      try { res = await fetch(url, onHide ? { keepalive: true } : undefined); }
+      catch (e1) { if (!onHide) throw e1; res = await fetch(url); }
+      let json = null;
+      try { json = await res.json(); } catch (e2) { msg = res.ok ? 'invalid json' : ('HTTP ' + res.status); }
       okSent = !!(json && json.ok);
-      if (json && json.ok === false && /usage_not_ready|Unknown action|Invalid/.test(String(json.error || ''))) {
-        usage.pending = {};                       // سرور آمار را ندارد: صف را خالی کن تا انباشته نشود
-        usageSave();
-        return;
+      if (json && !okSent) {
+        msg = String(json.error || 'bad response');
+        if (/usage_not_ready|Unknown action|Invalid/.test(msg)) {
+          usage.pending = {};                 // سرور آمار را ندارد: صف را خالی کن تا انباشته نشود
+          usageSave();
+        }
       }
-    } catch (e) { okSent = false; }
+    } catch (e) { okSent = false; msg = String((e && e.message) || e || 'network'); }
     if (okSent) {
-      Object.keys(snap).forEach(function (k) {
-        usage.pending[k] -= snap[k];
-        if (usage.pending[k] <= 0) delete usage.pending[k];
-      });
+      if (!ping) {
+        Object.keys(snap).forEach(function (k) {
+          usage.pending[k] -= snap[k];
+          if (usage.pending[k] <= 0) delete usage.pending[k];
+        });
+      }
       usageSave();
     }
+    return usageSetResult(okSent, msg);
   } finally {
     if (mine) usage.busy = false;
     if (Object.keys(usage.pending).length && !usage.timer) usage.timer = setTimeout(usageTick, USAGE_EVERY_MS);
   }
+}
+
+/* پنجرهٔ آمار قبل از گرفتن گزارش، شمارنده‌های همین گوشی را همان لحظه می‌فرستد */
+async function usageFlushNow() {
+  for (let i = 0; i < 60 && usage.busy; i++) await sleep(100);
+  clearTimeout(usage.timer);
+  usage.timer = 0;
+  return usageFlush(false, true);
 }
 
 window.addEventListener('load', function () { usageHit('open'); });

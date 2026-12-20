@@ -166,7 +166,7 @@ svg.i.fill{fill:currentColor;stroke:none}
    SARLOWH — سرلوح سوره
 ========================================================= */
 .sarlowh{
-  position:relative;margin:14px 14px 0;padding:16px 10px 12px;text-align:center;
+  position:relative;margin:10px 14px 0;padding:12px 10px 8px;text-align:center;
   background-color:var(--field);background-image:var(--lattice);color:var(--on-field);
   border-radius:4px;box-shadow:var(--shadow);isolation:isolate;
 }
@@ -191,16 +191,16 @@ svg.i.fill{fill:currentColor;stroke:none}
 }
 .sar-nav:hover{background:rgba(255,255,255,.08)}
 .sar-nav[disabled]{opacity:.28;cursor:default}
-.sar-title{flex:1;min-width:0;border:0;background:transparent;color:inherit;padding:4px 4px 6px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sar-title{flex:1;min-width:0;border:0;background:transparent;color:inherit;padding:0 4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:0}
 .sar-title:hover{background:rgba(255,255,255,.06)}
-.sar-ar{display:block;font-family:var(--font-quran);font-size:clamp(30px,8vw,42px);line-height:2;padding:.15em 0 .1em;color:#fff3cf;white-space:nowrap;overflow:visible}
-.sar-fa{display:block;font-size:15px;line-height:1.6;opacity:.92;margin:0;padding:0}
-.sar-meta{position:relative;z-index:1;margin-top:6px;font-size:13px;opacity:.9;display:flex;justify-content:center;flex-wrap:wrap;gap:0}
+.sar-ar{display:block;font-family:var(--font-quran);font-size:clamp(30px,8vw,42px);line-height:1.75;padding:.1em 0 0;color:#fff3cf;white-space:nowrap;overflow:visible}
+.sar-fa{display:block;font-size:15px;line-height:1.5;opacity:.92;margin:0;padding:0}
+.sar-meta{position:relative;z-index:1;margin-top:2px;font-size:13px;opacity:.9;display:flex;justify-content:center;flex-wrap:wrap;gap:0}
 .sar-meta span{padding:0 12px}
 .sar-meta span + span{border-right:1px solid rgba(217,178,90,.55)}
 
 .now{
-  margin:8px 14px 0;display:flex;flex-wrap:wrap;justify-content:center;font-size:13.5px;color:var(--ink-2);min-height:22px;
+  margin:4px 14px 0;display:flex;flex-wrap:wrap;justify-content:center;font-size:13.5px;color:var(--ink-2);min-height:20px;line-height:1.5;
 }
 .now span{padding:0 12px}
 .now span + span{border-right:1px solid var(--line)}
@@ -209,35 +209,41 @@ svg.i.fill{fill:currentColor;stroke:none}
 /* =========================================================
    TOOLS
 ========================================================= */
-.tools{margin:10px 14px 0;display:grid;gap:8px}
+.tools{margin:6px 14px 0;display:grid;gap:6px}
+/* صفحه و آیه کنار هم در یک ردیف */
+.jumps{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pagejump{
-  display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;
+  display:flex;align-items:center;gap:6px;min-width:0;padding:3px 10px 3px 3px;
   background:var(--surface);border:1px solid var(--line);border-radius:14px;
 }
-.pagejump label{flex:1 1 80px;font-size:14px;font-weight:500;color:var(--ink-2)}
-.pj-field{display:flex;gap:8px;flex:0 1 auto}
+.pagejump label{flex:none;font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.pj-field{display:flex;flex:1 1 auto;min-width:0;gap:4px}
 .pj-field input{
-  width:104px;min-height:44px;border:1px solid var(--line);background:var(--paper);border-radius:12px;
-  padding:6px 10px;text-align:center;direction:rtl;font-weight:600;font-size:16px;
+  flex:1 1 0;min-width:0;width:100%;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:11px;
+  padding:4px;text-align:center;direction:rtl;font-weight:600;font-size:16px;
 }
-.pj-field input::placeholder{color:var(--ink-3);font-weight:400;font-size:14px}
+.pj-field input::placeholder{color:var(--ink-3);font-weight:400;font-size:13px}
 .pj-field input:focus{outline:2px solid var(--focus);outline-offset:1px}
-.pj-field .btn{min-width:64px}
-.pj-error{flex:1 0 100%;margin:0;color:var(--rose);font-size:13px;min-height:0}
+.pj-field .btn{flex:none;min-width:0;min-height:36px;padding:4px 11px;border-radius:11px;font-size:14px}
+.pj-field .btn-icon{width:34px;padding:0}
+.pj-field .btn-icon svg.i{width:18px;height:18px}
+.pj-error{grid-column:1/-1;margin:0;padding:0 6px;color:var(--rose);font-size:13px;min-height:0}
 .pj-error:empty{display:none}
-.ayahjump .pj-field input{width:118px}
 .ayah.flash,.bismillah.flash{animation:ayflash 1.6s ease-out}
 @keyframes ayflash{0%,35%{box-shadow:0 0 0 3px var(--focus)}100%{box-shadow:0 0 0 3px transparent}}
 @media (prefers-reduced-motion:reduce){.ayah.flash{animation:none}}
-.resume{display:flex;flex-wrap:wrap;gap:8px}
-.resume .btn{flex:1 1 160px}
-.resume .btn svg.i{width:20px;height:20px}
+/* پخش از ابتدا و ذخیره کنار هم؛ «ادامه از…» (اگر باشد) یک ردیف کامل بالای آن‌ها */
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.actions .btn{flex:1 1 140px;min-height:40px;padding:5px 10px;font-size:14px}
+.actions #continueBtn{flex-basis:100%}
+.actions .btn svg.i{width:19px;height:19px;flex:none}
+.actions .btn span{line-height:1.35;text-align:center}
 
 
 /* =========================================================
    AYAH LIST
 ========================================================= */
-.list{margin:16px 14px 0;position:relative;transition:opacity .2s}
+.list{margin:8px 14px 0;position:relative;transition:opacity .2s}
 .list.is-loading{opacity:.45;pointer-events:none}
 .list .translation{display:none}
 .list.tr-on .translation{display:block}
@@ -251,8 +257,8 @@ svg.i.fill{fill:currentColor;stroke:none}
 }
 
 .bismillah{
-  position:relative;margin:0 0 6px;padding:18px 18px 14px;text-align:center;cursor:pointer;border-radius:10px;
-  font-family:var(--font-quran);font-size:calc(var(--ayah-size) + 2px);line-height:2.1;color:var(--ink);
+  position:relative;margin:0 0 4px;padding:10px 18px 8px;text-align:center;cursor:pointer;border-radius:10px;
+  font-family:var(--font-quran);font-size:calc(var(--ayah-size) + 2px);line-height:1.75;color:var(--ink);
   border-bottom:1px solid var(--line);
 }
 .bismillah::before,.bismillah::after{
@@ -448,6 +454,9 @@ html[data-theme="dark"] .toast button{color:#7a5a12}
 /* =========================================================
    SMALL SCREENS / MOTION
 ========================================================= */
+@media (max-width:340px){
+  .jumps{grid-template-columns:1fr}
+}
 @media (max-width:420px){
   .sar-nav{flex-basis:72px}
   .sar-nav small{max-width:70px;font-size:16px}
@@ -455,7 +464,7 @@ html[data-theme="dark"] .toast button{color:#7a5a12}
   .p-controls{gap:7px}
 }
 @media (max-height:640px){
-  .sarlowh{padding-top:14px}
+  .sarlowh{padding-top:10px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
@@ -468,8 +477,8 @@ html[data-theme="dark"] .toast button{color:#7a5a12}
 /* =========================================================
    NEW: translation switch, FABs, offline
 ========================================================= */
-.trbar{margin:10px 14px 0;display:grid;gap:8px}
-.trsw{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:14.5px;font-weight:500;text-align:start}
+.trbar{margin:6px 14px 0;display:grid;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.trsw{width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 12px;border:0;border-radius:0;background:transparent;color:var(--ink);font-size:14px;font-weight:500;text-align:start}
 .trsw .knob{position:relative;flex:none;width:46px;height:26px;border-radius:13px;background:var(--paper-2);border:1px solid var(--line);transition:background-color .2s}
 .trsw .knob::after{content:"";position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:var(--ink-3);transition:transform .2s,background-color .2s}
 .trsw[aria-checked="true"] .knob{background:var(--field);border-color:var(--field)}
@@ -484,7 +493,7 @@ html[data-theme="dark"] .toast button{color:#7a5a12}
 .icon-btn .busy-dot{display:none;position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--gold-2);animation:pulse 1.2s ease-in-out infinite}
 .icon-btn.busy .busy-dot{display:block}
 
-.save-surah{position:relative;overflow:hidden;width:100%}
+.save-surah{position:relative;overflow:hidden}
 .save-surah .fillbar{position:absolute;top:0;bottom:0;right:0;width:0;background:var(--gold-wash);transition:width .3s;pointer-events:none}
 .save-surah>*:not(.fillbar){position:relative}
 .save-surah.is-saved{border-color:var(--field);color:var(--field)}
@@ -520,9 +529,10 @@ html[data-theme="dark"] .save-surah.is-saved{color:var(--gold-2);border-color:va
 .bis-ar{-webkit-text-stroke:.03em currentColor;paint-order:stroke fill}
 .bismillah .bis-tr{-webkit-text-stroke:0}
 
-.playmode{display:grid;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.pm-label{font-size:13.5px;font-weight:500;color:var(--ink-2)}
-.playmode .seg button{font-size:13px;min-height:38px}
+.playmode{display:flex;align-items:center;gap:8px;padding:3px 12px;border-top:1px solid var(--line)}
+.pm-label{flex:none;font-size:13px;font-weight:500;color:var(--ink-2)}
+.playmode .seg{flex:1 1 auto;min-width:0;padding:3px;gap:3px}
+.playmode .seg button{font-size:12.5px;min-height:32px;padding:3px 2px}
 
 /* =========================================================
    رنگ‌دادن به آیه‌ها (MARKS) و حساب

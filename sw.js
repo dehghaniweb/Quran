@@ -1,8 +1,8 @@
 /* Service Worker — conservative: only same-origin static files. API/audio (cross-origin) are never touched. */
 'use strict';
-var VERSION = '67d964c1';
+var VERSION = '8efe8ffb';
 var CACHE = 'quran-static-' + VERSION;
-var FILES = ["./", "index.html", "style.css?v=a2117ce6", "app-1.js?v=bdca3097", "app-2.js?v=836997a9", "app-3.js?v=b48c9a06", "app-4.js?v=a56daec3", "app-5.js?v=ad3df07b", "app-6.js?v=89662ad1", "app-7.js?v=5a804360", "app-8.js?v=5ffb3a9e", "UthmanicHafs-v22.woff2", "Vazirmatn-var.woff2"];
+var FILES = ["./", "index.html", "style.css?v=cf024417", "app-1.js?v=bdca3097", "app-2.js?v=bb8a3d8c", "app-3.js?v=b48c9a06", "app-4.js?v=a56daec3", "app-5.js?v=540f9fdb", "app-6.js?v=89662ad1", "app-7.js?v=46ca1762", "app-8.js?v=5ffb3a9e", "UthmanicHafs-v22.woff2", "Vazirmatn-var.woff2"];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
