@@ -591,6 +591,8 @@ function usageErrorText(m) {
   if (/Unknown action/i.test(m)) return 'نسخهٔ منتشرشدهٔ گوگل اسکریپت قدیمی است (Deploy ▸ New version).';
   if (/42501|permission denied|row-level security|HTTP 40[13]/i.test(m)) return 'Supabase دسترسی تابع آمار را نمی‌دهد (' + m.slice(0, 100) + ').';
   if (/offline/.test(m)) return 'گوشی آفلاین است.';
+  if (/ping: ok/.test(m)) return 'سرور در دسترس است ولی درخواست usage_hit به خطا خورد (' + m.slice(0, 60) + '). احتمالاً گوگل اسکریپت یا Supabase برای این درخواست خطا می‌دهد.';
+  if (/ping: failed|Failed to fetch/.test(m)) return 'اتصال به گوگل اسکریپت برقرار نشد (' + m.slice(0, 60) + ').';
   return m.slice(0, 140) || 'خطای ناشناخته';
 }
 

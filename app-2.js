@@ -474,25 +474,28 @@ async function usageFlush(onHide, force) {
     mine = true;
     usage.last = Date.now();
     const c = Object.keys(snap).map(function (k) { return k + '.' + snap[k]; }).join(',');
-    const url = apiUrl('usage_hit', { uid: usageUid(), c: c });
+    const q = { uid: usageUid(), cnt: c };      // نام «c» را گوگل اسکریپت نمی‌پذیرفت (صفحهٔ خطای Drive)
     let okSent = false;
     let msg = '';
-    try {
-      let res;
-      // keepalive فقط موقع بسته‌شدن صفحه لازم است؛ اگر مرورگر نپذیرفت، درخواست معمولی
-      try { res = await fetch(url, onHide ? { keepalive: true } : undefined); }
-      catch (e1) { if (!onHide) throw e1; res = await fetch(url); }
-      let json = null;
-      try { json = await res.json(); } catch (e2) { msg = res.ok ? 'invalid json' : ('HTTP ' + res.status); }
-      okSent = !!(json && json.ok);
-      if (json && !okSent) {
-        msg = String(json.error || 'bad response');
-        if (/usage_not_ready|Unknown action|Invalid/.test(msg)) {
-          usage.pending = {};                 // سرور آمار را ندارد: صف را خالی کن تا انباشته نشود
-          usageSave();
-        }
-      }
-    } catch (e) { okSent = false; msg = String((e && e.message) || e || 'network'); }
+    if (onHide) {
+      // موقع بسته‌شدن صفحه: keepalive؛ اگر مرورگر نپذیرفت، درخواست معمولی
+      const url = apiUrl('usage_hit', q);
+      try {
+        let res;
+        try { res = await fetch(url, { keepalive: true }); } catch (e1) { res = await fetch(url); }
+        const json = await res.json();
+        okSent = !!(json && json.ok);
+        if (!okSent) msg = String((json && json.error) || 'bad response');
+      } catch (e) { msg = String((e && e.message) || e || 'network'); }
+    } else {
+      // همان مسیری که بقیهٔ برنامه با سرور حرف می‌زند (مسیر آزمایش‌شده)
+      try { await apiGet('usage_hit', q, { timeout: 20000, retries: 0 }); okSent = true; }
+      catch (e) { msg = String((e && e.message) || e || 'network'); }
+    }
+    if (!okSent && /usage_not_ready|Unknown action|Invalid/.test(msg)) {
+      usage.pending = {};                     // سرور آمار را ندارد: صف را خالی کن تا انباشته نشود
+      usageSave();
+    }
     if (okSent) {
       if (!ping) {
         Object.keys(snap).forEach(function (k) {
@@ -514,7 +517,13 @@ async function usageFlushNow() {
   for (let i = 0; i < 60 && usage.busy; i++) await sleep(100);
   clearTimeout(usage.timer);
   usage.timer = 0;
-  return usageFlush(false, true);
+  const r = await usageFlush(false, true);
+  if (r && !r.ok && /fetch|network|timeout/i.test(r.msg)) {
+    // سرور اصلاً در دسترس است؟ (برای تشخیص: مشکل از خود usage_hit است یا از اتصال)
+    try { await apiGet('ping', null, { timeout: 10000, retries: 0 }); r.msg += ' | ping: ok'; }
+    catch (e) { r.msg += ' | ping: failed'; }
+  }
+  return r;
 }
 
 window.addEventListener('load', function () { usageHit('open'); });
