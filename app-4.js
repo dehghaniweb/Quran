@@ -616,7 +616,8 @@ function loadSource(id, route) {
   L.route = route;
   if (route === 'direct') {
     L.triedDirect = true;
-    setAudioSrc(direct, false);
+    // در تلاش مجدد، یک پارامتر تازه تا پاسخ خراب یا ناقصِ حافظهٔ میانی (کش) دوباره استفاده نشود
+    setAudioSrc(L.finalRetry ? direct + (direct.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now() : direct, false);
     armWatchdog(id);
     safePlay(curEl());
     return;
@@ -643,6 +644,43 @@ function loadSource(id, route) {
   });
 }
 
+const AUTO_RETRY_MS = [1500, 4000, 8000, 15000, 30000, 30000];
+
+/* همهٔ مسیرها را از اول و با آدرس تازه دوباره امتحان می‌کند؛ true یعنی تلاش بعدی برنامه‌ریزی شد */
+function scheduleAutoRetry(id) {
+  const L = P.loaded;
+  if (!L || L.id !== id || P.userPaused) return false;
+  const n = L.autoTries || 0;
+  if (n >= AUTO_RETRY_MS.length) return false;                      // صدای ترجمه هم دقیقاً مثل عربی
+  L.autoTries = n + 1;
+  L.finalRetry = true;                           // آدرس مستقیم با پارامتر تازه (دور زدن کش خراب)
+  L.triedDirect = false;
+  L.triedRelay = false;
+  P.error = 'صدا نیامد؛ تلاش خودکار دوباره… (' + faNum(n + 1) + ')';
+  P.buffering = true;
+  updatePlayUI();
+  clearTimeout(L.autoTimer);
+  L.autoTimer = setTimeout(function () {
+    if (!P.loaded || P.loaded.id !== id || P.userPaused) return;
+    P.wantPlay = true;                           // خودِ کاربر پخش خواسته؛ فقط توقف دستی او این را لغو می‌کند
+    P.buffering = true;
+    loadSource(id, chooseRoute());
+  }, AUTO_RETRY_MS[n]);
+  return true;
+}
+
+/* ثبت جزئیات شکست (سوره، آیه، مسیر، علت) برای صاحب برنامه؛ ناشناس و حداکثر ۵ بار در هر بار باز کردن برنامه */
+function logPlayFail(L, why) {
+  try {
+    P.failLogged = (P.failLogged || 0) + 1;
+    if (P.failLogged > 5 || !API_READY) return;
+    const t = L.track || {};
+    let reason = (why && why.code) ? ('media_err_' + why.code) : String((why && why.message) || why || '');
+    reason += (typeof navigator.onLine === 'boolean' && !navigator.onLine) ? ' offline' : ' online';
+    apiGet('fail_hit', { uid: usageUid(), s: t.surah || 0, a: t.ayah || 0, fa: t.fa ? '1' : '0', rt: L.route || '', why: reason.slice(0, 80) }, { timeout: 15000, retries: 0 }).catch(function () { /* مهم نیست */ });
+  } catch (e) { /* ignore */ }
+}
+
 function audioFailed(id, why) {
   const L = P.loaded;
   if (!L || L.id !== id) return;
@@ -658,6 +696,7 @@ function audioFailed(id, why) {
   if (typeof navigator.onLine === 'boolean' && !navigator.onLine && !L.track.fa) {
     P.wantPlay = false; P.playing = false; P.buffering = false;
     P.error = 'اینترنت قطع است';
+    P.autoResume = L.id;                         // به محض وصل‌شدن اینترنت خودکار ادامه می‌دهد
     updatePlayUI();
     showToast('اینترنت قطع است و این آیه روی دستگاه ذخیره نشده؛ بعد از اتصال دوباره پخش کنید.', { action: 'تلاش دوباره', fn: retryTrack });
     return;
@@ -671,7 +710,12 @@ function audioFailed(id, why) {
     }
   }
 
+  // صدا نیامد: برنامه خودش با فاصله‌های بیشتر و بیشتر دوباره می‌گیرد؛ نیازی به لمس کاربر نیست
+  if (scheduleAutoRetry(id)) return;
+
   usageHit('play_fail');
+  logPlayFail(L, why);
+  P.autoResume = L.id;                           // اگر اینترنت قطع و وصل شد، خودش ادامه می‌دهد
   if (L.track.fa) {                              // صدای ترجمه با هیچ مسیری نیامد: رد شو و ادامه بده (متن ترجمه سر جایش است)
     advanceFrom(L);
     return;
@@ -698,7 +742,8 @@ function startTrack(pos, opts) {
   if (!track) return;
   const key = trackKey(track);
   const id = ++P.trackId;
-  P.loaded = { id: id, fa: wantFa, surah: S.surah, pos: pos, track: track, key: key, route: null, triedRelay: false, triedDirect: false, relayKey: '', cacheFailed: false };
+  P.autoResume = 0;
+  P.loaded = { id: id, fa: wantFa, surah: S.surah, pos: pos, track: track, key: key, route: null, triedRelay: false, triedDirect: false, relayKey: '', cacheFailed: false, finalRetry: false };
   P.error = '';
   P.wantPlay = true;
   P.userPaused = false;
@@ -1119,3 +1164,20 @@ function bindSeek() {
     updateSeekUI();
   });
 }
+
+
+/* اینترنت برگشت و آیه‌ای منتظر مانده بود: خودکار دوباره بگیر */
+window.addEventListener('online', function () {
+  const L = P.loaded;
+  if (!L || P.userPaused || P.playing || !P.autoResume || P.autoResume !== L.id) return;
+  P.autoResume = 0;
+  L.autoTries = 0;
+  L.triedDirect = false;
+  L.triedRelay = false;
+  L.finalRetry = true;
+  P.error = '';
+  P.wantPlay = true;
+  P.buffering = true;
+  updatePlayUI();
+  loadSource(L.id, chooseRoute());
+});

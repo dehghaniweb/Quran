@@ -638,6 +638,24 @@ function renderStats(rep, sent) {
   box.innerHTML = html;
 }
 
+function statsFailHtml(f) {
+  if (!f || typeof f !== 'object') return '';
+  let h = '<h3 class="off-h">شکست‌های پخش (۳۰ روز اخیر)</h3>';
+  if (!statsNum(f.total)) return h + '<p class="off-note">هیچ شکستی ثبت نشده است.</p>';
+  h += '<p class="off-note">' + faNum(statsNum(f.total)) + ' شکست از ' + faNum(statsNum(f.installs)) + ' نصب (جزئیات از نسخهٔ جدید به بعد ثبت می‌شود).</p>';
+  (Array.isArray(f.top) ? f.top : []).forEach(function (r) {
+    h += '<div class="stats-route"><span>' + esc(surahTitle(r.surah)) + '، آیه ' + faNum(statsNum(r.ayah)) + (r.fa ? ' (ترجمه)' : '') + '</span><span>' + faNum(statsNum(r.n)) + ' بار</span></div>';
+  });
+  const last = Array.isArray(f.last) ? f.last.slice(0, 10) : [];
+  if (last.length) {
+    h += '<h3 class="off-h">آخرین موردها</h3>';
+    last.forEach(function (r) {
+      h += '<p class="off-note">' + esc(String(r.at || '')) + ' · نصب ' + esc(String(r.u || '')) + ' · ' + esc(surahTitle(r.surah)) + ':' + faNum(statsNum(r.ayah)) + ' · ' + esc(String(r.route || '-')) + ' · ' + esc(String(r.why || '')) + '</p>';
+    });
+  }
+  return h;
+}
+
 async function statsLoad() {
   if (!acctActive()) return;
   const note = $('statsNote');
@@ -648,6 +666,10 @@ async function statsLoad() {
   try {
     const json = await apiGet('usage_report', { owner: acct.state.owner, days: 30 }, { timeout: 30000, retries: 1 });
     renderStats(normalizeReport(json.report), sent);
+    try {                                          // جزئیات شکست‌های پخش (اگر سرور آماده باشد)
+      const fj = await apiGet('fail_report', { owner: acct.state.owner, days: 30 }, { timeout: 20000, retries: 0 });
+      $('statsBox').insertAdjacentHTML('beforeend', statsFailHtml(normalizeReport(fj.report)));
+    } catch (e) { /* هنوز آماده نیست: مهم نیست */ }
     note.textContent = 'هر عدد «تعداد آیه‌های دریافت‌شده» است، نه تعداد افراد. آمار ناشناس است؛ برنامه‌ها شمارنده‌هایشان را هر ۲۰ دقیقه می‌فرستند (همین گوشی هنگام تازه‌سازی همان لحظه می‌فرستد). کاربران روزانه با شناسهٔ تصادفی هر نصب شمرده می‌شوند، پس کسی که برنامه را پاک و دوباره نصب کند دوباره شمرده می‌شود.';
   } catch (err) {
     note.textContent = 'آمار گرفته نشد: ' + statsErrorText(err);
